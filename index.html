@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en" data-api-base="http://127.0.0.1:8000">
+   <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>Real-Life RPG – Vanilla JS Dashboard (Habits-Only)</title>
+      <!-- Tailwind CSS CDN -->
+      <script src="https://cdn.tailwindcss.com"></script>
+      <script> tailwind.config = { darkMode: 'class' } </script>
+      <!-- Lucide Icons -->
+      <script src="https://unpkg.com/lucide@latest"></script>
+      <!-- Chart.js removed (no skills chart anymore) -->
+      <style>
+         :root { color-scheme: dark; }
+         body { background: #0a0a0a; color: #e5e7eb; }
+         .card { background:#0f0f10; border:1px solid #262626; border-radius:1rem; }
+         .btn { border-radius:.75rem; padding:.5rem .75rem; border:1px solid #262626; background:#171717; }
+         .btn:hover { background:#1f1f1f }
+         .badge { background:#111827; border:1px solid #1f2937; border-radius:.5rem; padding:.125rem .5rem; font-size:.75rem; }
+         .modal[open]::backdrop { background: rgba(0,0,0,.6); }
+         dialog.modal { border: 1px solid #262626; background: #0f0f10; color: #e5e7eb; border-radius: .75rem; width: 32rem; max-width: calc(100vw - 2rem); }
+         .input { background:#0b0b0b; border:1px solid #262626; border-radius:.5rem; padding:.5rem .75rem; width:100%; }
+         .label { font-size:.75rem; color:#9ca3af; }
+         .progress { height: .5rem; background:#111827; border-radius:.5rem; overflow:hidden }
+         .progress > div { height:100%; background: linear-gradient(90deg,#22d3ee,#a78bfa); }
+         .week-dot { width: 1.75rem; height: 1.75rem; border-radius: 9999px; border: 1px solid #374151; display:flex; align-items:center; justify-content:center; font-size:.7rem; }
+         .week-dot.active { background: #10b981; color: #052e1f; border-color: #065f46; }
+         .muted { color:#9ca3af }
+      </style>
+   </head>
+   <body class="min-h-screen p-4 md:p-8">
+      <main class="mx-auto max-w-7xl space-y-6">
+         <!-- TOP BAR -->
+         <header class="card p-4">
+           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+             <div></div>
+             <div class="text-center px-4">
+               <div id="stoicQuote" class="text-base italic text-gray-300 opacity-0 transition-opacity duration-700">Loading wisdom...</div>
+               <div id="stoicAuthor" class="text-sm text-gray-500 mt-1"></div>
+             </div>
+             <div class="flex justify-end">
+               <div class="card p-4 w-80">
+                 <div id="summarySlide" class="text-lg font-semibold">—</div>
+               </div>
+             </div>
+           </div> 
+         </header>
+
+
+         <!-- GRID LAYOUT (Unified View) -->
+         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <!-- AVATAR -->
+            <section class="card overflow-hidden p-0 md:col-span-2 xl:col-span-1">
+               <div id="avatarContainer" class="w-full h-[360px] flex items-center justify-center bg-gray-900">
+                  <div id="avatarPlaceholder" class="text-gray-600 text-center p-4">
+                     <i data-lucide="user" class="w-24 h-24 mx-auto mb-2"></i>
+                     <div>No image available</div>
+                  </div>
+                  <img id="avatarImg" alt="avatar" class="w-full h-full object-contain hidden" />
+               </div>
+            </section>
+            <!-- PROFILE -->
+            <section class="card p-4" id="profileCard">
+               <div class="flex items-center justify-between mb-2">
+                  <h2 class="text-lg font-medium">Profile</h2>
+                  <button class="btn" id="editUserBtn"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+               </div>
+               <dl class="grid grid-cols-2 gap-2 text-sm" id="profileFields"></dl>
+            </section>
+            <!-- HEALTH -->
+            <section class="card p-4">
+               <div class="flex items-center justify-between mb-2">
+                  <h2 class="text-lg font-medium">Health</h2>
+                  <button class="btn" id="addHealthBtn"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+               </div>
+               <div id="healthList" class="space-y-2"></div>
+            </section>
+
+
+            <!-- INVENTORY -->
+            <section class="card p-4 md:col-span-2 xl:col-span-1">
+               <div class="flex items-center justify-between mb-2">
+                  <h2 class="text-lg font-medium">Inventory</h2>
+                  <button class="btn" id="addItemBtn"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+               </div>
+               <div id="inventoryList" class="grid gap-2"></div>
+            </section>
+
+            <!-- PICTURES -->
+            <section class="card p-4 md:col-span-2 xl:col-span-1">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-lg font-medium">Pictures</h2>
+              </div>
+              <div id="pictureContainer" class="w-full h-64 bg-gray-900 rounded-lg flex items-center justify-center overflow-hidden">
+                <div id="picturePlaceholder" class="text-gray-500 text-sm">Loading picture...</div>
+                <img id="dynamicPicture" 
+                    src="" 
+                    alt="Dynamic picture" 
+                    class="hidden w-full h-full object-contain bg-black rounded-lg transition-all duration-300" />
+              </div>
+            </section>
+
+            <!-- WEIGHT LOG -->
+            <section class="card p-4 md:col-span-2 xl:col-span-1">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-lg font-medium">Weight Log</h2>
+                <button class="btn" id="addWeightBtn"><i data-lucide="plus" class="w-4 h-4"></i></button>
+              </div>
+
+              <!-- NEW weekly avg container -->
+              <div id="weeklyAverage" class="text-sm text-emerald-400 mb-2"></div>
+
+              <div id="weightLogList" class="space-y-2">
+                <div class="text-gray-500 text-sm">No weight logs yet.</div>
+              </div>
+            </section>
+
+
+
+            <!-- PROJECTS -->
+            <section class="card p-4 md:col-span-2 xl:col-span-1">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-lg font-medium">Projects</h2>
+                <button class="btn" id="addProjectBtn"><i data-lucide="plus" class="w-4 h-4"></i></button>
+              </div>
+              <div id="projectList" class="space-y-2">
+                <div class="text-gray-500 text-sm">No projects yet.</div>
+              </div>
+            </section>
+         </div>
+
+         <div id="errorBox" class="hidden card border-red-900/60 bg-red-950/30 p-4 text-red-300 text-sm whitespace-pre-wrap"></div>
+      </main>
+
+
+      <!-- Modals to edit-->
+      <dialog id="userModal" class="modal">
+         <form method="dialog" class="p-4 space-y-3">
+            <h3 class="text-lg font-medium mb-2">Edit User</h3>
+            <div class="grid gap-2">
+               <label class="label">Name<input id="user_name" class="input" /></label>
+               <label class="label">Age<input id="user_age" type="number" class="input" /></label>
+               <label class="label">Weight (kg)<input id="user_weight" type="number" step="0.1" class="input" /></label>
+               <label class="label">Height (m)<input id="user_height" type="number" step="0.01" class="input" /></label>
+               <label class="label">City<input id="user_city" class="input" /></label>
+               <label class="label">Work Status<input id="user_work_status" class="input" /></label>
+               <label class="label">Work Type<input id="user_work_type" class="input" /></label>
+               <label class="label">About<textarea id="user_about" class="input" rows="3"></textarea></label>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+               <button class="btn" value="cancel">Cancel</button>
+               <button class="btn" id="saveUserBtn" value="default">Save</button>
+            </div>
+         </form>
+      </dialog>
+      <dialog id="healthModal" class="modal">
+         <form method="dialog" class="p-4 space-y-3">
+            <h3 class="text-lg font-medium mb-2">Add / Edit Health Issue</h3>
+            <div class="grid gap-2">
+               <label class="label">Issue<input id="health_issue" class="input" /></label>
+               <label class="label">Description<textarea id="health_desc" class="input" rows="3"></textarea></label>
+               <label class="label">Stage (1..5)<input id="health_stage" type="number" min="1" max="5" class="input" /></label>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+               <button class="btn" value="cancel">Cancel</button>
+               <button class="btn" id="saveHealthBtn" value="default">Save</button>
+            </div>
+         </form>
+      </dialog>
+
+      <dialog id="itemModal" class="modal">
+         <form method="dialog" class="p-4 space-y-3">
+            <h3 class="text-lg font-medium mb-2">Add / Edit Item</h3>
+            <div class="grid gap-2">
+               <label class="label">Item<input id="item_item" class="input" /></label>
+               <label class="label">Type<input id="item_type" class="input" /></label>
+               <label class="label">Value<input id="item_value" type="number" step="1" class="input" /></label>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+               <button class="btn" value="cancel">Cancel</button>
+               <button class="btn" id="saveItemBtn" value="default">Save</button>
+            </div>
+         </form>
+      </dialog>
+
+      <!-- Weight Modals -->
+      <dialog id="weightModal" class="modal">
+        <form method="dialog" class="p-4 space-y-3">
+          <h3 class="text-lg font-medium mb-2">Log Today’s Weight</h3>
+          <div class="grid gap-2">
+            <label class="label">Date<input id="weight_date" type="date" class="input" /></label>
+            <label class="label">Weight (kg)<input id="weight_value" type="number" step="0.1" class="input" /></label>
+          </div>
+          <div class="flex justify-end gap-2 mt-4">
+            <button class="btn" value="cancel">Cancel</button>
+            <button class="btn" id="saveWeightBtn" value="default">Save</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="projectModal" class="modal">
+        <form class="p-4 space-y-3" onsubmit="return false;"> 
+          <h3 class="text-lg font-medium mb-2">Add Project</h3>
+          <div class="grid gap-2">
+            <label class="label">Project Name<input id="project_name" class="input" /></label>
+          </div>
+          <div class="flex justify-end gap-2 mt-4">
+            <button class="btn" value="cancel">Cancel</button>
+            <button class="btn" id="saveProjectBtn" value="default">Save</button>
+          </div>
+        </form>
+      </dialog>
+
+
+
+
+
+      <script>
+         function resolveApiBase(){
+           if (typeof window !== 'undefined' && window.__API_BASE__) return window.__API_BASE__;
+           const el = typeof document !== 'undefined' && document.querySelector('[data-api-base]');
+           const viaAttr = el && el.getAttribute ? el.getAttribute('data-api-base') : null;
+           if (viaAttr) return viaAttr;
+           if (typeof process !== 'undefined' && process.env) {
+             return process.env.VITE_API_BASE || process.env.API_BASE || 'http://127.0.0.1:8000';
+           }
+           return 'http://127.0.0.1:8000';
+         }
+         const API_BASE = resolveApiBase();
+
+         async function loadWeightLogs() {
+           try {
+             const res = await api(`/weight_logs?user_id=${state.selectedUserId}`);
+
+             state.weightLogs = res || [];
+             renderWeightLogs();
+           } catch (err) {
+             console.error("Failed to load weight logs:", err);
+             state.weightLogs = [];
+             renderWeightLogs();
+           }
+         }
+
+
+
+
+         async function fetchStoicQuote() {
+              try {
+                const res = await fetch(`${API_BASE}/stoic_quote`);
+                if (!res.ok) throw new Error('Failed to fetch quote');
+                const data = await res.json();
+
+                const quote = data?.quote || "Endure and persist — this is the key to strength.";
+                const author = data?.author || "Unknown Stoic";
+
+                qs('#stoicQuote').textContent = `“${quote}”`;
+                qs('#stoicQuote').classList.remove('opacity-0');
+                qs('#stoicAuthor').textContent = `— ${author}`;
+              } catch (err) {
+                console.error(err);
+                qs('#stoicQuote').textContent = "“Waste no more time arguing what a good man should be. Be one.”";
+                qs('#stoicAuthor').textContent = "— Marcus Aurelius";
+              }
+            }
+
+
+
+         function setError(err){ const box=document.querySelector('#errorBox'); if(!err){ box.classList.add('hidden'); box.textContent=''; return;} box.classList.remove('hidden'); box.textContent = String(err); }
+         async function api(path,opts={}){ const res = await fetch(`${API_BASE}${path}`,{ headers:{'Content-Type':'application/json'}, ...opts }); if(!res.ok){ throw new Error(`${res.status} ${res.statusText}: ${await res.text()}`);} return res.json(); }
+         const qs = (s, root=document) => root.querySelector(s);
+         const ce = (tag, cls='') => { const el = document.createElement(tag); if (cls) el.className = cls; return el; }
+         const byUser = (arr) => arr.filter(x => x.user_id === state.selectedUserId);
+
+
+
+
+         async function loadAll(){
+           setError('');
+
+           try {
+             const [usersRaw, health, inventory] = await Promise.all([
+               api('/users').catch(e => { console.error('Users API error:', e); return []; }),
+               api('/health_details').catch(e => { console.error('Health API error:', e); return []; }),
+               api('/inventories').catch(e => { console.error('Inventory API error:', e); return []; })
+             ]);
+
+
+             const users = Array.isArray(usersRaw) ? usersRaw : (Array.isArray(usersRaw?.users) ? usersRaw.users : []);
+
+
+             state.users = users.map(user => Array.isArray(user) ? ({
+               id: user[0], name: user[1], age: user[2], weight: user[3], height: user[4], bmi: user[5], bmi_category: user[6], city: user[7], work_status: user[8], work_type: user[9], about: user[10], photo_path: user[11]
+             }) : user);
+
+
+             state.selectedUserId = 1;
+             
+             state.health = Array.isArray(health) ? health : (health?.health_details || []);
+             
+
+             state.inventory = Array.isArray(inventory) ? inventory : (inventory?.inventory || []);
+
+             await loadWeightLogs();
+             await loadProjects();
+             
+             renderAll();
+
+
+           } catch (error) {
+             console.error('Error in loadAll:', error);
+             setError(`Failed to load data: ${error.message}`);
+           }
+         }
+
+
+
+         function renderAll(){
+           setError('');
+           fetchStoicQuote();
+           renderProfile();
+           renderAvatar();
+           renderSummaryCarousel();
+           renderHealth();
+           renderInventory();
+           setTimeout(fetchRandomPicture, 0);
+           setInterval(fetchRandomPicture, 5000);
+           renderWeightLogs();
+           lucide.createIcons();
+         }
+
+
+         function renderProfile(){
+           const u = state.users.find(x=>x.id===state.selectedUserId); if(!u){ qs('#profileFields').innerHTML=''; return; }
+           const fields = [
+             ['Name', u.name],
+             ['Age', u.age],
+             ['BMI', (u.bmi!=null? Number(u.bmi).toFixed(2): '—')],
+             ['BMI Category', u.bmi_category||'—'],
+             ['City', u.city||'—'],
+             ['Work', `${u.work_status||'—'} / ${u.work_type||'—'}`],
+             ['About', u.about ?? '-']
+           ];
+           qs('#profileFields').innerHTML = fields.map(([k,v])=>`<dt class="text-gray-400">${k}</dt><dd class="text-right">${v}</dd>`).join('');
+           qs('#editUserBtn').onclick = ()=> openUserModal(u);
+         }
+         function renderAvatar(){
+           const u = state.users.find(x=>x.id===state.selectedUserId); if(!u) return;
+           const placeholder = qs('#avatarPlaceholder'); const img = qs('#avatarImg');
+           if(u.photo_path){ img.src = u.photo_path.startsWith('http') ? u.photo_path : `${API_BASE}${u.photo_path}`; img.classList.remove('hidden'); placeholder.classList.add('hidden'); }
+           else { img.classList.add('hidden'); placeholder.classList.remove('hidden'); }
+         }
+         let summaryIdx = 0; let summaryTimer;
+         function renderSummaryCarousel(){
+           const u = state.users.find(x=>x.id===state.selectedUserId); if(!u) return;
+           const slides = [
+             `Age: <span class=\"text-sky-300\">${u.age ?? '—'}</span>`,
+             `BMI: <span class=\"text-violet-300\">${u.bmi!=null? Number(u.bmi).toFixed(2): '—'}</span>`,
+             `Weight: <span class=\"text-emerald-300\">${u.weight ?? '—'} kg</span>`,
+             `Height: <span class=\"text-amber-300\">${u.height ?? '—'} m</span>`
+           ];
+           const box = qs('#summarySlide');
+           clearInterval(summaryTimer);
+           box.innerHTML = slides[summaryIdx % slides.length];
+           summaryTimer = setInterval(()=>{ summaryIdx++; box.innerHTML = slides[summaryIdx % slides.length]; }, 4000);
+         }
+
+
+         function renderHealth() {
+           const list = byUser(state.health);
+           const box = qs('#healthList');
+           box.innerHTML = '';
+           if (list.length === 0) {
+             box.innerHTML = `<div class="text-gray-500 text-sm">No health issues recorded.</div>`;
+             return;
+           }
+           for (const h of list) {
+             const pct = Math.min(100, (Number(h.stage) || 0) * 20);
+             const div = ce('div', 'border border-neutral-800 rounded-xl p-3 transition hover:bg-neutral-900 flex justify-between items-start');
+             div.innerHTML = `
+               <div>
+                 <div class="font-semibold text-base mb-1">${h.health_issues}</div>
+                 <div class="text-sm text-gray-400 mb-2">${h.health_issue_description || '—'}</div>
+                 <div class="progress"><div style="width:${pct}%"></div></div>
+               </div>
+               <button class="btn" data-id="${h.id}" data-type="health"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+             `;
+             box.appendChild(div);
+           }
+           box.querySelectorAll('button[data-type="health"]').forEach(btn => {
+             const rec = state.health.find(x => x.id === Number(btn.getAttribute('data-id')));
+             btn.onclick = () => openHealthModal(rec);
+           });
+         }
+
+         async function fetchRandomPicture() {
+           try {
+             const res = await fetch(`${API_BASE}/pictures/random`);
+             if (!res.ok) throw new Error('Failed to fetch picture');
+             const data = await res.json();
+             const imgUrl = data?.url ? `${API_BASE}${data.url}` : null;
+
+             const imgEl = qs('#dynamicPicture');
+             const placeholder = qs('#picturePlaceholder');
+
+             if (imgUrl) {
+               imgEl.src = imgUrl + `?t=${Date.now()}`; // cache-busting query param
+               imgEl.classList.remove('hidden');
+               placeholder.classList.add('hidden');
+             } else {
+               imgEl.classList.add('hidden');
+               placeholder.classList.remove('hidden');
+               placeholder.textContent = "No pictures found.";
+             }
+           } catch (err) {
+             console.error(err);
+             const placeholder = qs('#picturePlaceholder');
+             placeholder.classList.remove('hidden');
+             placeholder.textContent = "Failed to load picture.";
+           }
+         }
+
+
+
+         function renderInventory(){
+           const list = byUser(state.inventory);
+           const box = qs('#inventoryList'); box.innerHTML='';
+           let total = 0;
+           for(const it of list){
+             const itemValue = Number(it.value) || 0;
+             total += itemValue;
+             const div = ce('div','border border-neutral-800 rounded-xl p-3 flex items-center justify-between');
+             div.innerHTML = `<div><div class=\"font-medium\">${it.item}</div><div class=\"text-xs text-gray-400\">${it.type||'—'}</div></div>`+
+                             `<div class=\"flex items-center gap-2\"><span class=\"badge\">Rs. ${itemValue}</span>`+
+                             `<button class=\"btn\" data-id=\"${it.id}\" data-type=\"items\"><i data-lucide=\"pencil\" class=\"w-4 h-4\"></i></button></div>`;
+             box.appendChild(div);
+           }
+           if (list.length > 0) {
+             const totalDiv = ce('div', 'border-t-2 border-neutral-700 pt-3 mt-2 flex items-center justify-between font-semibold');
+             totalDiv.innerHTML = `<div>Total Value</div><div class="text-emerald-400">Rs. ${total}</div>`;
+             box.appendChild(totalDiv);
+           }
+           qs('#addItemBtn').onclick = ()=> openItemModal();
+           box.querySelectorAll('button[data-type="items"]').forEach(btn=> btn.onclick = ()=>{
+             openItemModal(state.inventory.find(x=>x.id===Number(btn.getAttribute('data-id'))));
+           });
+         }
+         function openUserModal(u){
+           state.editContext = { type:'users', id:u.id };
+           qs('#user_name').value = u.name||'';
+           qs('#user_age').value = u.age||'';
+           qs('#user_weight').value = u.weight||'';
+           qs('#user_height').value = u.height||'';
+           qs('#user_city').value = u.city||'';
+           qs('#user_work_status').value = u.work_status||'';
+           qs('#user_work_type').value = u.work_type||'';
+           qs('#userModal').showModal();
+           qs('#user_about').value = u.about || '';
+         }
+         function openHealthModal(rec){
+           state.editContext = rec ? { type:'health_details', id:rec.id } : { type:'health_details', id:null };
+           qs('#health_issue').value = rec?.health_issues||'';
+           qs('#health_desc').value = rec?.health_issue_description||'';
+           qs('#health_stage').value = rec?.stage||1;
+           qs('#healthModal').showModal();
+         }
+         function openItemModal(rec){
+           state.editContext = rec ? { type:'inventories', id:rec.id } : { type:'inventories', id:null };
+           qs('#item_item').value = rec?.item||'';
+           qs('#item_type').value = rec?.type||'';
+           qs('#item_value').value = rec?.value||0;
+           qs('#itemModal').showModal();
+         }
+         qs('#saveUserBtn').onclick = async (e)=>{ e.preventDefault(); try{
+           const id = state.editContext.id; if(!id) return;
+           const body = {
+             name: qs('#user_name').value||undefined,
+             age: Number(qs('#user_age').value)||undefined,
+             weight: Number(qs('#user_weight').value)||undefined,
+             height: Number(qs('#user_height').value)||undefined,
+             city: qs('#user_city').value||undefined,
+             work_status: qs('#user_work_status').value||undefined,
+             work_type: qs('#user_work_type').value||undefined,
+             about: qs('#user_about').value || undefined   // ✅ Add this
+           };
+           await api(`/users/${id}`, { method:'PATCH', body: JSON.stringify(body) });
+           qs('#userModal').close(); await loadAll();
+         }catch(err){ setError(err); }}
+         qs('#saveHealthBtn').onclick = async (e) => { e.preventDefault(); try {
+           if (!state.selectedUserId) throw new Error("No user selected. Please select a user first.");
+           const body = {
+             user_id: state.selectedUserId,
+             health_issues: qs('#health_issue').value.trim(),
+             health_issue_description: qs('#health_desc').value.trim(),
+             stage: Number(qs('#health_stage').value) || 1
+           };
+           if (!body.health_issues) throw new Error("Health issue name cannot be empty.");
+           if (state.editContext?.id) await api(`/health_details/${state.editContext.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+           else await api(`/health_details`, { method: 'POST', body: JSON.stringify(body) });
+           qs('#healthModal').close(); await loadAll();
+         } catch (err) { setError(err.message || err); }};
+         qs('#saveItemBtn').onclick = async (e)=>{ e.preventDefault(); try{
+           const { id } = state.editContext; const body = {
+             user_id: state.selectedUserId,
+             item: qs('#item_item').value,
+             type: qs('#item_type').value,
+             value: Number(qs('#item_value').value)||0
+           };
+           if (id) await api(`/inventories/${id}`, { method:'PATCH', body: JSON.stringify(body) });
+           else await api(`/inventories`, { method:'POST', body: JSON.stringify(body) });
+           qs('#itemModal').close(); await loadAll();
+         }catch(err){ setError(err); }}
+         const state = {
+              users: [],
+              health: [],
+              inventory: [],
+              weightLogs: [],
+              projects: [],
+              selectedUserId: null,
+              editContext: { type: null, id: null }
+            };
+         qs('#addItemBtn').onclick = ()=> openItemModal();
+         qs('#addHealthBtn').onclick = ()=> openHealthModal();
+         loadAll().catch(setError);
+         
+
+         function renderWeightLogs() {
+            const box = qs('#weightLogList');
+            box.innerHTML = '';
+            const weeklyBox = qs('#weeklyAverage');
+
+            if (state.weightLogs.length === 0) {
+              weeklyBox.textContent = '';
+              box.innerHTML = `<div class="text-gray-500 text-sm">No weight logs yet.</div>`;
+              return;
+            }
+
+            // ✅ Calculate weekly average
+            const today = new Date();
+            const sevenDaysAgo = new Date(today);
+            sevenDaysAgo.setDate(today.getDate() - 6);
+
+            const last7days = state.weightLogs.filter(log => {
+              const d = new Date(log.date);
+              return d >= sevenDaysAgo && d <= today;
+            });
+
+            if (last7days.length > 0) {
+              const avg = last7days.reduce((sum, log) => sum + log.weight, 0) / last7days.length;
+              weeklyBox.textContent = `📊 Weekly Average: ${avg.toFixed(1)} kg (${last7days.length} day${last7days.length > 1 ? 's' : ''})`;
+            } else {
+              weeklyBox.textContent = '';
+            }
+
+            // ✅ Render logs list
+            for (const log of state.weightLogs) {
+              const div = ce('div', 'border border-neutral-800 rounded-xl p-3 flex justify-between items-center');
+              div.innerHTML = `
+                <div>
+                  <div class="font-medium">${log.date}</div>
+                  <div class="text-sm text-gray-400">${log.weight} kg</div>
+                </div>
+                <div class="badge">${log.diff > 0 ? '+' + log.diff.toFixed(1) : log.diff.toFixed(1)} kg</div>
+              `;
+              box.appendChild(div);
+            }
+          }
+
+
+         qs('#addWeightBtn').onclick = () => {
+           const today = new Date().toISOString().split('T')[0];
+           qs('#weight_date').value = today;
+           qs('#weight_value').value = '';
+           qs('#weightModal').showModal();
+         };
+
+         qs('#saveWeightBtn').onclick = async (e) => {
+           e.preventDefault();
+           const date = qs('#weight_date').value;
+           const weight = parseFloat(qs('#weight_value').value);
+           if (!date || isNaN(weight)) {
+             setError('Please enter a valid date and weight.');
+             return;
+           }
+
+           try {
+             await api(`/weight_logs`, {
+               method: "POST",
+               body: JSON.stringify({
+                 user_id: state.selectedUserId,
+                 date,
+                 weight
+               })
+             });
+
+             qs('#weightModal').close();
+             await loadWeightLogs(); // Refresh list from DB
+           } catch (err) {
+             setError("Failed to save weight log: " + err.message);
+           }
+         };
+
+         async function loadProjects() {
+              try {
+                const res = await api("/projects");
+                state.projects = res || [];
+                renderProjects();
+              } catch (err) {
+                console.error("Failed to load projects:", err);
+                state.projects = [];
+                renderProjects();
+              }
+            }
+
+            function renderProjects() {
+              const box = qs("#projectList");
+              box.innerHTML = "";
+              if (state.projects.length === 0) {
+                box.innerHTML = `<div class="text-gray-500 text-sm">No projects yet.</div>`;
+                return;
+              }
+              for (const p of state.projects) {
+                const div = ce("div", "border border-neutral-800 rounded-xl p-3 flex justify-between items-center");
+                div.innerHTML = `
+                  <div class="font-medium">${p.name}</div>
+                  <button class="btn text-emerald-400" data-id="${p.id}"><i data-lucide="check" class="w-4 h-4"></i></button>
+                `;
+                box.appendChild(div);
+              }
+
+              // delete handler
+              box.querySelectorAll("button[data-id]").forEach(btn => {
+                btn.onclick = async () => {
+                  const id = btn.getAttribute("data-id");
+                  await api(`/projects/${id}`, { method: "DELETE" });
+                  await loadProjects();
+                };
+              });
+            }
+
+            qs("#addProjectBtn").onclick = () => {
+              qs("#project_name").value = "";
+              qs("#projectModal").showModal();
+            };
+
+            qs('#saveProjectBtn').onclick = async (e) => {
+            e.preventDefault(); // 🛑 stop dialog from auto-closing
+            const name = qs('#project_name').value.trim();
+            if (!name) {
+              setError("Project name is required.");
+              return;
+            }
+
+            try {
+              await api('/projects', {
+                method: 'POST',
+                body: JSON.stringify({ name })
+              });
+              qs('#projectModal').close();
+              await loadProjects(); // reload the list
+            } catch (err) {
+              setError("Failed to save project: " + err.message);
+            }
+          };
+
+
+      </script>
+   </body>
+</html>

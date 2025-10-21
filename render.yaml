@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: real-life-rpg
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:rpg --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10
+

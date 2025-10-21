@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+httpx
+requests
+sqlalchemy
+python-multipart
+
