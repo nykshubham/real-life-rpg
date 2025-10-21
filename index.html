@@ -222,7 +222,7 @@
            const viaAttr = el && el.getAttribute ? el.getAttribute('data-api-base') : null;
            if (viaAttr) return viaAttr;
            if (typeof process !== 'undefined' && process.env) {
-             return process.env.VITE_API_BASE || process.env.API_BASE || 'http://127.0.0.1:8000';
+             return process.env.VITE_API_BASE || process.env.API_BASE || 'https://real-life-rpg.onrender.com';
            }
            return 'http://127.0.0.1:8000';
          }
